@@ -1,163 +1,56 @@
-import { useState } from "react";
-import AgencyNavbar from "../component/AgencyNavbar";
-import "../styles/contact.css";
+import "dotenv/config";
+import express from "express";
+import Contact from "../models/Contact.js";
+import { Resend } from "resend";
 
-const API_URL =
-  process.env.REACT_APP_API_URL || "http://localhost:3001";
+const router = express.Router();
 
-export default function ContactPage() {
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    message: "",
-  });
+const resend = new Resend(process.env.RESEND_API_KEY);
 
-  const [status, setStatus] = useState(null);
+router.post("/", async (req, res) => {
+  try {
+    const { name, email, message } = req.body;
 
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    setStatus("loading");
-
-    try {
-      const response = await fetch(`${API_URL}/api/contact`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(formData),
+    if (!name || !email || !message) {
+      return res.status(400).json({
+        success: false,
+        message: "All fields are required",
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message);
-      }
-
-      setStatus("success");
-
-      setFormData({
-        name: "",
-        email: "",
-        message: "",
-      });
-
-    } catch (err) {
-      console.error(err);
-      setStatus("error");
     }
-  };
 
-  return (
-    <>
-      <AgencyNavbar />
+    await Contact.create({
+      name,
+      email,
+      message,
+    });
 
-      <section className="contact">
-        <div className="contact-inner">
+    await resend.emails.send({
+      from: "Dev.io Contact <onboarding@resend.dev>",
+      to: process.env.MAIL_SERVICE_USER,
+      subject: "New Contact Form Submission",
+      html: `
+        <h2>New Contact Request</h2>
 
-          <div className="contact-info">
+        <p><strong>Name:</strong> ${name}</p>
+        <p><strong>Email:</strong> ${email}</p>
+        <p><strong>Message:</strong></p>
 
-            <span className="contact-label">
-              Contact
-            </span>
+        <p>${message}</p>
+      `,
+    });
 
-            <h2 className="contact-title">
-              Let's build something meaningful together.
-            </h2>
+    return res.status(201).json({
+      success: true,
+      message: "Message sent successfully",
+    });
+  } catch (error) {
+    console.error(error);
 
-            <p className="contact-desc">
-              Have a project in mind or need help refining an idea?
-              Tell us about it and we'll get back to you.
-            </p>
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+});
 
-            <p className="contact-email">
-              Or email us directly at
-              <br />
-              <strong>hello@devio.com</strong>
-            </p>
-
-          </div>
-
-          <form
-            className="contact-form"
-            onSubmit={handleSubmit}
-          >
-
-            <div className="form-group">
-
-              <label>Name</label>
-
-              <input
-                name="name"
-                type="text"
-                value={formData.name}
-                onChange={handleChange}
-                required
-              />
-
-            </div>
-
-            <div className="form-group">
-
-              <label>Email</label>
-
-              <input
-                name="email"
-                type="email"
-                value={formData.email}
-                onChange={handleChange}
-                required
-              />
-
-            </div>
-
-            <div className="form-group">
-
-              <label>Message</label>
-
-              <textarea
-                name="message"
-                rows="5"
-                value={formData.message}
-                onChange={handleChange}
-                required
-              />
-
-            </div>
-
-            <button
-              type="submit"
-              className="submit-btn"
-              disabled={status === "loading"}
-            >
-              {status === "loading"
-                ? "Sending..."
-                : "Send Message"}
-            </button>
-
-            {status === "success" && (
-              <p style={{ color: "green" }}>
-                Message Sent Successfully
-              </p>
-            )}
-
-            {status === "error" && (
-              <p style={{ color: "red" }}>
-                Something Went Wrong
-              </p>
-            )}
-
-          </form>
-
-        </div>
-      </section>
-    </>
-  );
-}
+export default router;
