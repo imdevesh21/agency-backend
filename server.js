@@ -12,7 +12,7 @@ const app = express();
 app.use(express.json());        // <-- REQUIRED
 app.use(express.urlencoded({ extended: true }));
 
-app.use(cors());
+app.use(cors({ origin: "https://agency-frontend-taupe.vercel.app" }));
 
 app.use("/api/contact", contactRoutes);
 

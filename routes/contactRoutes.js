@@ -16,7 +16,9 @@ router.post("/", async (req, res) => {
 
     // email transporter
     const transporter = nodemailer.createTransport({
-      service: "gmail",
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
       auth: {
         user: process.env.MAIL_SERVICE_USER,
         pass: process.env.MAIL_SERVICE_PASS
